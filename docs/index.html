@@ -1,0 +1,967 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>BenchPick · Explore GitHub benchmark tables</title><meta name="description" content="Which model fits a 3 ms budget? Try a real benchmark, paste your own table, and export an interactive Pareto chart."><meta property="og:image" content="https://kennylee91.github.io/BenchPick/social.png"></head><body style="margin:0"><div id="benchpick"></div><script id="benchpick-app">"use strict";(()=>{var ie={"":["number",1,""],"%":["percent",1,"%"],x:["ratio",1,"\xD7"],s:["time",1,"s"],ms:["time",.001,"ms"],\u03BCs:["time",1e-6,"\u03BCs"],ns:["time",1e-9,"ns"],min:["time",60,"min"],h:["time",3600,"h"],fps:["frames",1,"FPS"],"tok/s":["tokens",1,"tok/s"],k:["count",1e3,"K"],M:["count",1e6,"M"],B:["count",1e9,"B"],G:["count",1e9,"G"],T:["count",1e12,"T"],$:["usd",1,"$"]};for(let[o,r]of["K","M","G","T"].entries())for(let l of[!1,!0])for(let i of["","/s"]){let d=r+(l?"i":"")+"B"+i;ie[d]=["bytes"+i,(l?1024:1e3)**(o+1),d]}function ke(o){let r=o.replace(/^(us|µs)$/i,"\u03BCs").replace(/^×$/,"x").replace(/^sec(?:onds?)?$/i,"s").replace(/^tokens?\/s$/i,"tok/s").replace(/^K$/,"k").replace(/^FPS$/i,"fps");return Object.hasOwn(ie,r)?ie[r]:void 0}var Te=String.raw`[+-]?(?:(?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?`,Fe=new RegExp("^([~\u2248]?)\\s*(\\$?)\\s*("+Te+")\\s*([a-zA-Z\u03BC\xB5%\xD7/$]*)(?:\\s*(?:\xB1|\\+/-)\\s*("+Te+")\\s*([a-zA-Z\u03BC\xB5%\xD7/$]*))?$","u");function Ye(o){let r=o.trim(),l=/^(?:(\d+)h\s*)?(\d+)m\s*(\d+(?:\.\d+)?)s$/.exec(r);if(l){let x=Number(l[1]||0)*3600+Number(l[2])*60+Number(l[3]);return Number(l[3])>=60||l[1]&&Number(l[2])>=60||!Number.isFinite(x)?null:{raw:r,value:x,spread:0,approximate:!1,u:ie.s}}let i=Fe.exec(r.replace(/−/g,"-").replace(/[*†‡]+$/,"").trim());if(!i||i[2]&&i[4])return null;let d=Number(i[3].replaceAll(",","")),n=Number((i[5]??"0").replaceAll(",","")),a=ke(i[2]||i[4]||i[6]||""),g=i[6]?ke(i[6]):a;return!a||!g||a[0]!==g[0]||!Number.isFinite(d)||!Number.isFinite(n)||n<0?null:{raw:r,value:d,spread:n*(g[1]/a[1]),approximate:!!i[1],u:a}}var ve=o=>+o.toPrecision(14);function Ve(o){return/[↓⇩]/.test(o)?"min":/[↑⇧]/.test(o)||/\/(s|sec|second)\b|per second|throughput|带宽|吞吐/i.test(o)?"max":/latency|runtime|duration|time\b|loss|error|\b[wm]er\b|rmse|mae\b|abs.rel|perplexity|\bppl\b|params?|parameters|flops|macs\b|memory|v?ram\b|size|power|energy|cost|price|\b(?:[μµu]?s|ms|ns|[kmg]i?b)\b|耗时|时延|延迟|参数|显存|内存|误差|错误率|损失|成本/i.test(o)?"min":"max"}function We(o){let r=/(?:^|[\s([/])(μs|µs|us|ms|ns|s|sec|fps|[KMGT]i?B(?:\/s)?|[kKMBGT]|tokens?\/s|tok\/s|×|x)(?=$|[\s)\]])/.exec(o);if(r&&!(/\/s\b/.test(o)&&r[1]==="s"))return ke(r[1]);if(o.includes("%"))return ie["%"];if(o.includes("$"))return ie.$}function Xe(o,r){let l=o.headers[r],i=o.rows.map(p=>Ye(p[r])),d=We(l),n=new Set(i.filter(p=>p&&p.u[0]!=="number").map(p=>p.u[0]));if(!d&&n.size>1)return;let a=i.find(p=>p&&p.u[0]!=="number")?.u;if(!d&&a&&i.some(p=>p&&p.u[0]==="number"))return;let g=d||a||ie[""],x=i.map(p=>{if(!p||p.u[0]!=="number"&&p.u[0]!==g[0])return null;let M=p.u[0]==="number"?1:p.u[1]/g[1],t=ve(p.value*M),h=ve(p.spread*M);return!Number.isFinite(t)||!Number.isFinite(h)||Math.max(Math.abs(t),h)>1e100||t!==0&&Math.abs(t)<1e-100?null:{raw:p.raw,value:t,spread:h,approximate:p.approximate}});if(x.filter(Boolean).length<2)return;let e=l+(!d&&a?" ("+g[2]+")":"");return{index:r,title:e,goal:Ve(e),values:x}}function se(o){let{headers:r,rows:l}=o;if(r.length<3||r.length>64||l.length<2||l.length>2e3||l.some(e=>e.length!==r.length))return;let i=r.map((e,p)=>Xe(o,p)).filter(e=>!!e);if(i.length<2)return;let d=r.findIndex(e=>/^(?:model|method|implementation|architecture|algorithm|backbone|name|library|模型|方法|算法)(?:$|\s|\()/i.test(e)),n=d>=0?d:Math.max(0,r.findIndex((e,p)=>!i.some(M=>M.index===p))),a=r.findIndex(e=>/^(precision|dtype|quantization|精度格式)$/i.test(e)),g=l.map((e,p)=>(e[n]||"#"+(p+1))+(a>=0&&e[a]&&a!==n?" \xB7 "+e[a]:"")),x=new Map;for(let e of g)x.set(e,(x.get(e)??0)+1);return{input:o,metrics:i,labels:g.map((e,p)=>x.get(e)>1?e+" \xB7 #"+(p+1):e)}}function Q(o,r){return o.metrics.find(l=>l.index===r)}var oe=o=>o==="min"?1:-1;function $e(o,r){let l=Q(o,r.x),i=Q(o,r.y),d=[];return o.labels.forEach((n,a)=>{let g=l.values[a],x=i.values[a];g&&x&&d.push({id:a,name:n,a:g,b:x,x:r.stress?ve(g.value+oe(r.xGoal)*g.spread):g.value,y:r.stress?ve(x.value+oe(r.yGoal)*x.spread):x.value})}),d}function ue(o){let r=/latency|\bms\b|\b[vg]?ram\b|延迟|显存/i,l=/acc|mAP|^AP|iou|precision|recall|f1|bleu|score|psnr|\bwer\b|准确率|精度|得分/i,i=(x,e,p)=>+(x.goal===e)*4+Number(p.test(x.title))*8+ +(new Set(x.values.map(M=>M?.value)).size>1)*2,d=(x,e,p)=>[...x].sort((M,t)=>i(t,e,p)-i(M,e,p))[0],n=d(o.metrics,"min",r),a=d(o.metrics.filter(x=>x!==n),"max",l),g={x:n.index,y:a.index,xGoal:n.goal,yGoal:a.goal,stress:!1,limit:0};return g.limit=he(o,g),g}function he(o,r){let l=$e(o,r).map(i=>i.x);return l.length?r.xGoal==="min"?Math.max(...l):Math.min(...l):0}function ze(o,r){let l=oe(r.xGoal),i=oe(r.yGoal),d=(t,h)=>l*(t.x-h.x),n=(t,h)=>i*(t.y-h.y),a=[...o].sort((t,h)=>d(t,h)||n(t,h)||t.id-h.id),g=[];for(let t of a){let h=g.at(-1);(!h||n(t,h)<0||h.x===t.x&&h.y===t.y)&&g.push(t)}let x=a.filter(t=>l*(t.x-r.limit)<=0).sort((t,h)=>n(t,h)||d(t,h)||t.id-h.id),e=x[0],p=e?x.filter(t=>t.x===e.x&&t.y===e.y):[],M=g.find(t=>!e||n(t,e)<0);return{frontier:g,eligible:x,winner:e,next:M,ties:p,ordered:a}}var ge={source:"ultralytics/yolov5 \xB7 ImageNet-1K",url:"https://github.com/ultralytics/yolov5/blob/7b7e2590c33eae63b03e4207247ba28d2f1f8212/README.md?plain=1#L346-L376",headers:["Model","Top-1 accuracy (%)","Top-5 accuracy (%)","CPU latency (ms)","GPU latency (ms)","Params (M)","FLOPs (B)"],rows:[["YOLOv5n-cls","64.6","85.4","0.38","0.125","2.5","0.5"],["YOLOv5s-cls","71.5","90.2","0.89","0.146","5.4","1.4"],["YOLOv5m-cls","75.9","92.9","3.00","0.239","12.9","3.9"],["YOLOv5l-cls","78.0","94.0","5.92","0.355","26.5","8.5"],["YOLOv5x-cls","79.0","94.4","11.34","0.505","48.1","15.9"],["ResNet18","70.3","89.5","2.02","0.147","11.7","3.7"],["ResNet34","73.9","91.8","4.28","0.270","21.8","7.4"],["ResNet50","76.8","93.4","5.46","0.283","25.6","8.5"],["ResNet101","78.5","94.3","10.09","0.546","44.5","15.9"],["EfficientNet_b0","75.1","92.4","1.34","0.358","5.3","1.0"],["EfficientNet_b1","76.4","93.2","2.12","0.470","7.8","1.5"],["EfficientNet_b2","76.6","93.4","2.39","0.486","9.1","1.7"],["EfficientNet_b3","77.7","94.0","3.92","0.566","12.2","2.4"]]},le={source:"SYSTRAN/faster-whisper \xB7 Large-v2 GPU",url:"https://github.com/SYSTRAN/faster-whisper/blob/a2c9cae2717c23cc62daf01c0975b9b8e4ce4445/README.md?plain=1#L20-L40",headers:["Implementation","Precision","Beam size","Time","VRAM usage"],rows:[["openai/whisper","fp16","5","2m23s","4708MB"],["whisper.cpp (Flash Attention)","fp16","5","1m05s","4127MB"],["transformers (SDPA)","fp16","5","1m52s","4960MB"],["faster-whisper","fp16","5","1m03s","4525MB"],["faster-whisper (batch_size=8)","fp16","5","17s","6090MB"],["faster-whisper","int8","5","59s","2926MB"],["faster-whisper (batch_size=8)","int8","5","16s","4500MB"]]};var E=o=>String(o).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;").replaceAll('"',"&quot;").replaceAll("'","&#39;"),re=(o,r)=>[...o].length>r?[...o].slice(0,r-1).join("")+"\u2026":o,T=o=>String(+o.toPrecision(10)),Z=o=>o==="min"?"\u2193":"\u2191",ce=o=>o==="min"?"\u2264":"\u2265",we="#1b3436",xe="#087962",Ke="#c0cfce",de="#597075";function pe(o,r,l){let i=$e(o,r);return{data:o,s:r,zh:l,rows:i,...ze(i,r),a:Q(o,r.x),b:Q(o,r.y)}}function Ne(o,r,l){let i=Math.min(...o),d=Math.max(...o);if(i===d){let w=Math.abs(i)*.1||1;i-=w,d+=w}let n=d-i;if(!Number.isFinite(n)||n<=0)throw Error("Invalid chart domain");let a=n*.07,g=i>=0&&i<a?0:i-a,x=d+a,e=w=>r+(w-g)/(x-g)*(l-r),p=(x-g)/5,M=10**Math.floor(Math.log10(p)),t=([1,2,2.5,5,10].find(w=>w*M>=p)||10)*M,h=[];for(let w=0;w<10;w++){let R=(Math.ceil(g/t)+w)*t;if(R>x||!Number.isFinite(R))break;h.push(+R.toPrecision(13))}return{lo:g,hi:x,position:e,ticks:h}}function Me(o,r,l=!1){let{s:i,zh:d,rows:n,winner:a,frontier:g,a:x,b:e,data:p,eligible:M}=o,t=(N,q)=>d?q:N,h=!l&&typeof window<"u"&&window.innerWidth<=600,w=h?420:680,R=h?320:374,z=h?50:64,Y=w-22,j=42,C=R-55,O=[];function G(N,q,m,c=de,L="start",S=12,_=500){O.push(`<text x="${N}" y="${q}" text-anchor="${L}" font-size="${S}" font-weight="${_}" fill="${c}">${E(m)}</text>`)}function V(N,q,m,c,L,S="",_=1){O.push(`<line x1="${N}" x2="${m}" y1="${q}" y2="${c}" stroke="${L}" stroke-width="${_}" stroke-dasharray="${S||"none"}"/>`)}function W(N,q,m,c,L,S=0){O.push(`<rect x="${N}" y="${q}" width="${m}" height="${c}" rx="${S}" fill="${L}"/>`)}if(!n.length)G(w/2,R/2,t("No rows contain both metrics.","\u6CA1\u6709\u540C\u65F6\u5305\u542B\u8FD9\u4E24\u9879\u6307\u6807\u7684\u884C\u3002"),de,"middle",16);else{let N=Ne(n.map(s=>s.x),z,Y),q=Ne(n.map(s=>s.y),C,j),m=s=>N.position(s.x),c=s=>q.position(s.y),L=[],S=N.position(Math.max(N.lo,Math.min(i.limit,N.hi))),_=i.xGoal==="min";W(z,j,Y-z,C-j,"#f7f9fa"),W(_?z:S,j,_?S-z:Y-S,C-j,"#e4f6ed");for(let s of q.ticks){let y=q.position(s);V(z,y,Y,y,"#d8e4e3","3 4"),G(z-12,y+4,T(s),de,"end",12)}for(let s of N.ticks){let y=N.position(s);V(y,j,y,C,"#dde6e6","3 4"),G(y,C+21,T(s),de,"middle",12)}V(z,C,Y,C,"#b9c9c7"),G(z,22,re(e.title,h?28:48)+"  "+Z(i.yGoal),we,"start",13,650),G((z+Y)/2,R-5,re(x.title,h?36:65)+"  "+Z(i.xGoal),we,"middle",13,650);let A=new Set(g.map(s=>s.id)),f=new Set(M.map(s=>s.id)),$=g.map(s=>m(s)+","+c(s)).join(" ");O.push(`<polyline fill="none" points="${$}" stroke="#88a19f" stroke-width="1.8" stroke-dasharray="5 4" />`);let P=g.filter(s=>f.has(s.id)).map(s=>m(s)+","+c(s)).join(" ");if(O.push(`<polyline fill="none" points="${P}" stroke="${xe}" stroke-width="2.5" />`),i.limit>=N.lo&&i.limit<=N.hi){V(S,j,S,C,xe,"4 4",1.4);let s=ce(i.xGoal)+" "+T(i.limit),y=s.length*7.5+14,H=Math.min(Y-y/2,Math.max(z+y/2,S)),u=n.some(b=>Math.abs(m(b)-H)<y/2+8&&c(b)>C-36)?j+6:C-28;n.some(b=>Math.abs(m(b)-H)<y/2+8&&c(b)>u-9&&c(b)<u+31)||(W(H-y/2,u,y,22,"#cbebdc",6),G(H,u+15,s,"#075c4d","middle",12,700),L.push([H-y/2,u,H+y/2,u+22]))}let v=r||a,D=[...n].sort((s,y)=>+(s===v)-+(y===v)||+(s===a)-+(y===a));for(let s of D){let y=s===a||f.has(s.id)&&A.has(s.id)?xe:f.has(s.id)?"#618b90":A.has(s.id)?"#829897":Ke,H=m(s),k=c(s);(s===a||s===v)&&O.push(`<circle cx="${H}" cy="${k}" r="12" fill="${s===a?"#42c597":"#efab68"}" opacity="0.25"/>`);let u=n.length>150?3:5.5;O.push(`<g data-id="${s.id}" style="cursor:pointer"><title>${E(s.name+" \xB7 "+x.title+" "+T(s.x)+" \xB7 "+e.title+" "+T(s.y))}</title><circle cx="${H}" cy="${k}" r="${s===a||s===v?7:u}" stroke="white" stroke-width="1.8" fill="${s===r&&s!==a?"#c76a21":y}"/><circle cx="${H}" cy="${k}" r="${u+4}" fill="transparent"/></g>`)}for(let s of new Set([v,a,g.at(-1),g[0],o.next])){if(!s)continue;let y=s===v||s===a;if(h&&!y)continue;let H=re(s.name,h?18:24),k=[...H].reduce((F,U)=>F+(/[^\x00-\xff]/.test(U)?13:7.35),14),u=m(s),b=c(s),B=[[u-k/2,b-38],[u+15,b-12],[u-k-15,b-12],[u-k/2,b+14],[u+14,b+12],[u-k-14,b+12],[u+14,b-36],[u-k-14,b-36],[u-k/2,b+24]];s===g[0]&&!y&&B.unshift([u+16,b-12]);let ne=B.map(([F,U])=>[Math.max(z,Math.min(Y-k,F)),U]).filter(([F,U])=>U>=j-12&&U+24<C-5&&(U+24<=b-9||U>=b+9||F>=u+10||F+k<=u-10)),ae=ne.find(([F,U])=>!L.some(([K,qe,De,Ue])=>F<De&&F+k>K&&U<Ue&&U+24>qe)&&!n.some(K=>K!==s&&N.position(K.x)>F-6&&N.position(K.x)<F+k+6&&q.position(K.y)>U-6&&q.position(K.y)<U+30))||(s===v?ne[0]:void 0);if(!ae)continue;let[X,J]=ae;if(L.push([X,J,X+k,J+24]),O.push('<g pointer-events="none">'),!y){let F=X+k/2-u,U=J+12-b,K=Math.hypot(F,U);V(u+F*7/K,b+U*7/K,X+k/2,J+12,"#7d9899","",1)}W(X,J,k,24,y?s===a?"#075949":"#874018":"#ffffffed",6),G(X+k/2,J+16,H,y?"#ffffff":de,"middle",12,y?700:550),O.push("</g>")}}let fe=x.title+" "+ce(i.xGoal)+" "+T(i.limit)+"  \xB7  "+e.title+" "+Z(i.yGoal),be=a?a.name+" \xB7 "+T(a.x)+" / "+T(a.y):t("No match","\u6CA1\u6709\u5339\u914D\u9879"),ye=O.join(""),te=R;if(l){O.length=0,te=R+192,W(0,0,w,te,"white"),G(24,30,"BenchPick   /   "+re(p.input.source,60),xe,"start",14,700),G(24,60,re(be,52),we,"start",20,700),G(24,84,re(fe,82),de,"start",13,600),O.push('<g transform="translate(0,100)">'+ye+"</g>"),V(24,R+120,w-24,R+120,"#d8e4e3"),G(24,R+145,t("Eligible ","\u7B26\u5408\u6761\u4EF6 ")+M.length+" / "+n.length+"    \xB7    "+t("Pareto frontier ","\u5E15\u7D2F\u6258\u524D\u6CBF ")+g.length+"    \xB7    "+(i.stress?t("Adverse \xB1 endpoints","\xB1 \u4E0D\u5229\u7AEF\u70B9"):t("Reported values","\u8868\u4E2D\u6570\u503C"))+(o.ties.length>1?"    \xB7    "+t("Tied ","\u5E76\u5217 ")+o.ties.length:""),we);let N=p.input.url;N&&O.push('<a href="'+E(N)+'" target="_blank" rel="noopener noreferrer">'),G(24,R+170,re(N||t("Pasted table","\u7C98\u8D34\u7684\u8868\u683C"),92),xe,"start",11),N&&O.push("</a>")}return`<svg xmlns="http://www.w3.org/2000/svg" role="img" aria-label="${E(fe+" \xB7 "+be)}" width="${w}" height="${te}" viewBox="0 0 ${w} ${te}" font-family="Segoe UI,Arial,Microsoft YaHei,sans-serif">${O.join("")}</svg>`}var Ze={export:"M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3M12 3v12m-5-5 5 5 5-5",open:"M14 4h6v6M20 4l-9 9M10 5H6a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h11a2 2 0 0 0 2-2v-4",import:"M3 11h18M9 4v16M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z",swap:"M4 8h16l-4-4M20 16H4l4 4",close:"M6 6l12 12M18 6 6 18",check:"M4 12l5 5L20 6",right:"m9 5 7 7-7 7",down:"m6 9 6 6 6-6",dot:"M12 3v18M3 12h18M19 12a7 7 0 1 1-14 0 7 7 0 1 1 14 0",code:"m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16",copy:"M9 9h12v12H9zM15 5V3H3v12h2",chart:"M3 3v18h18M7 15l4-6 4 2 5-7",reset:"M4 4v6h6M4 10a8.5 8.5 0 1 1 1 7",info:"M12 11v5m0-9v.5M21 12A9 9 0 1 1 3 12a9 9 0 1 1 18 0"},I=(o,r=16)=>`<svg width="${r}" height="${r}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${Ze[o]}"/></svg>`,Pe='<svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#075b4d"/><path d="M7 23L14 12L24 8" fill="none" stroke="#9bf2c2" stroke-width="2.4"/><g fill="#fff"><circle cx="7" cy="23" r="2.5"/><circle cx="14" cy="12" r="2.6"/><circle cx="24" cy="8" r="2.5"/></g><circle cx="23" cy="20" r="2.4" fill="#58ad98"/></svg>';var ee=o=>o.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/([\\`*_\[\]()|~!#])/g,"\\$1").replace(/[\r\n]/g," ");function Ae(o){let{s:r,data:l,a:i,b:d,winner:n,frontier:a,ties:g,eligible:x,rows:e,zh:p}=o,M=(z,Y)=>p?Y:z,{source:t,url:h}=l.input;return["### BenchPick \xB7 "+(h?"["+ee(t)+"](<"+h.replace(/</g,"%3C").replace(/>/g,"%3E")+">)":ee(t)),"","**"+ee(i.title)+" "+ce(r.xGoal)+" "+T(r.limit)+"** \xB7 "+ee(d.title)+" "+Z(r.yGoal),"",n?M("Best eligible result","\u7B26\u5408\u6761\u4EF6\u7684\u6700\u4F73\u7ED3\u679C")+" \u2014 **"+g.map(z=>ee(z.name)).join(", ")+"** ("+T(n.x)+" / "+T(n.y)+")":M("No eligible rows.","\u6CA1\u6709\u7B26\u5408\u6761\u4EF6\u7684\u884C\u3002"),"",M("Eligible","\u7B26\u5408\u6761\u4EF6")+" "+x.length+"/"+e.length+" \xB7 "+M("Skipped","\u5DF2\u8DF3\u8FC7")+" "+(l.labels.length-e.length)+" \xB7 "+(r.stress?M("Adverse \xB1 endpoints (missing spreads treated as zero).","\u91C7\u7528 \xB1 \u4E0D\u5229\u7AEF\u70B9\uFF0C\u7F3A\u5C11\u6CE2\u52A8\u503C\u65F6\u6309\u96F6\u5904\u7406\u3002"):M("Central values as reported.","\u4F7F\u7528\u8868\u4E2D\u62A5\u544A\u7684\u4E2D\u5FC3\u503C\u3002")),"","| "+M("Pareto frontier","\u5E15\u7D2F\u6258\u524D\u6CBF")+" | "+ee(i.title)+" | "+ee(d.title)+" | "+M("Eligible","\u7B26\u5408\u6761\u4EF6")+" |","| :--- | ---: | ---: | :---: |",...a.map(z=>"| "+ee(z.name)+" | "+T(z.x)+" | "+T(z.y)+" | "+(x.includes(z)?"\u2713":"\u2014")+" |"),"",M("Two metrics only. Check the original hardware, dataset and protocol before comparing.","\u4EC5\u6BD4\u8F83\u4E24\u9879\u6307\u6807\u3002\u8BF7\u6838\u5BF9\u539F\u59CB\u786C\u4EF6\u3001\u6570\u636E\u96C6\u4E0E\u8BC4\u6D4B\u65B9\u6CD5\u3002")].join(`
+`)}function Ee(o,r,l){let i=new Blob([r],{type:l+";charset=utf-8"}),d=document.createElement("a");d.href=URL.createObjectURL(i),d.download=o,d.click(),setTimeout(()=>URL.revokeObjectURL(d.href),3e4)}function Ge(o,r,l){let i=document.getElementById("benchpick-app").textContent,d=JSON.stringify({input:o,settings:r,zh:l}).replaceAll("<","\\u003c").replaceAll(">","\\u003e").replaceAll("&","\\u0026");return'<!doctype html><html lang="'+(l?"zh-CN":"en")+`"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'"><title>BenchPick \xB7 `+E(o.source)+'</title></head><body style="margin:0"><div id="benchpick"></div><script id="benchpick-state" type="application/json">'+d+'<\/script><script id="benchpick-app">'+i.replace(/<\\?\/script/gi,"<\\/script")+"<\/script></body></html>"}var He=o=>o.replace(/\s+/g," ").trim();function Qe(o,r,l,i){let d=r.filter(n=>n.some(Boolean));if(!(o.length<3||o.length>64||d.length>2e3||d.some(n=>n.length!==o.length)||[o,...d].some(n=>n.some(a=>a.length>500))))return{source:l,url:i,headers:o.map((n,a)=>(n||"#"+(a+1))+(n&&o.indexOf(n)!==a?" \xB7 "+(a+1):"")),rows:d}}function Ie(o,r){if(o.length>1e6)return;let l=o.trimEnd().split(/\r?\n/).filter(a=>a.trim());if(l.length<3||l.length>2002)return;let i=l[0].includes("	"),d=l.map(a=>i?a.split("	").map(He):a.trim().replace(/^\||(?<!\\)\|$/g,"").split(/(?<!\\)\|/).map(g=>He(g.replace(/\\\|/g,"|").replace(/\[([^\]]*)\]\([^)]*\)/g,"$1").replace(/<\/?(br|sub|sup|b|em|strong|code)(?:\s*\/)?>/gi," ").replace(/\*\*|__|\x60/g,"")))),n=d.shift();return!i&&d[0].every(a=>/^:?-{2,}:?$/.test(a))&&d.shift(),Qe(n,d,r,"")}var Ce=`:host {
+  all: initial;
+  display: block;
+  color-scheme: light;
+  --ink: #172e31;
+  --muted: #5c7075;
+  --edge: #dfe7e6;
+  --teal: #076651;
+  --wash: #f5f8f8;
+}
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+main,
+dialog {
+  font:
+    14px/1.45 -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    'Microsoft YaHei',
+    sans-serif;
+  color: var(--ink);
+  letter-spacing: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+main {
+  min-height: 100vh;
+  background-color: #f1f5f4;
+  background-image: radial-gradient(#cfdbd8 0.65px, transparent 0.8px);
+  background-size: 16px 16px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 36px 24px;
+}
+dialog {
+  padding: 0;
+  border: 0;
+  width: min(1136px, 96vw);
+  max-height: 95vh;
+  max-width: none;
+  overflow: auto;
+  box-shadow: 0 32px 110px #12282b4a;
+  border-radius: 19px;
+  background: white;
+}
+dialog::backdrop {
+  background: rgba(14, 31, 37, 0.53);
+  backdrop-filter: blur(3px);
+}
+.app {
+  position: relative;
+  isolation: isolate;
+  width: min(100%, 1136px);
+  background: white;
+  border-radius: 18px;
+  box-shadow:
+    0 18px 60px #2945420e,
+    0 3px 8px #29454205;
+  border: 1px solid #d8e3e0;
+  font-variant-numeric: tabular-nums;
+}
+dialog .app {
+  border: 0;
+}
+h2,
+h3,
+p {
+  margin: 0;
+}
+h2 {
+  font-size: 16px;
+  font-weight: 670;
+  letter-spacing: -0.3px;
+}
+button,
+select,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+  margin: 0;
+  background: white;
+  border: 0;
+  padding: 0;
+}
+button,
+select,
+input[type='range'],
+input[type='checkbox'] {
+  cursor: pointer;
+}
+button,
+a,
+select,
+input {
+  touch-action: manipulation;
+}
+a {
+  text-decoration: none;
+  color: var(--teal);
+}
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-weight: 600;
+  transition:
+    background 0.15s,
+    color 0.15s;
+  line-height: 1.25;
+  font-size: 13px;
+}
+button:disabled {
+  color: #728483;
+  cursor: default;
+}
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 3px solid #36aa92;
+  outline-offset: 2px;
+}
+button svg,
+footer svg,
+.source svg {
+  flex-shrink: 0;
+}
+.btn,
+.primary,
+.quiet {
+  padding: 0 13px;
+  border-radius: 8px;
+  height: 36px;
+  white-space: nowrap;
+}
+.btn {
+  border: 1px solid #d4dfdd;
+  box-shadow: 0 1px 2px #09292b09;
+}
+.quiet {
+  color: var(--muted);
+  padding: 0 9px;
+  background: transparent;
+}
+.btn:hover,
+.quiet:hover,
+.direction:hover {
+  background: #edf4f2;
+  color: var(--teal);
+}
+.primary {
+  background: var(--teal);
+  color: white;
+}
+.primary:hover {
+  background: #004e3d;
+}
+.text {
+  color: var(--teal);
+  background: none;
+  font-size: 12px;
+  white-space: nowrap;
+  gap: 5px;
+  min-height: 25px;
+}
+.text:hover,
+a:hover {
+  text-decoration: underline;
+}
+header,
+.brand,
+nav,
+.source a,
+.controls,
+.pair,
+.budget > div,
+.heading,
+.info,
+.legend,
+footer,
+.tag,
+.done,
+.actions,
+.stress {
+  display: flex;
+  align-items: center;
+}
+header {
+  padding: 20px 28px;
+  gap: 22px;
+  border-bottom: 1px solid var(--edge);
+}
+.brand {
+  font-size: 22px;
+  letter-spacing: -0.85px;
+  font-weight: 740;
+  gap: 9px;
+  line-height: 1.2;
+}
+.source {
+  min-width: 0;
+  border-left: 1px solid var(--edge);
+  padding-left: 21px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.source a {
+  color: #50676c;
+  gap: 6px;
+}
+.source span,
+.row span,
+.columns span,
+aside h3,
+.stats small,
+.stats b {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+nav {
+  gap: 10px;
+  position: relative;
+  margin-left: auto;
+}
+#menu {
+  position: absolute;
+  right: 0;
+  top: 44px;
+  width: 236px;
+  padding: 7px;
+  background: white;
+  z-index: 3;
+  box-shadow: 0 12px 40px #1a363828;
+  border: 1px solid var(--edge);
+  border-radius: 12px;
+}
+#menu button {
+  border: 0;
+  box-shadow: none;
+  width: 100%;
+  justify-content: flex-start;
+  gap: 10px;
+}
+#menu small {
+  display: block;
+  padding: 10px 12px 6px;
+  color: var(--muted);
+  border-top: 1px solid var(--edge);
+  margin-top: 4px;
+}
+.controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr) minmax(205px, 0.95fr);
+  gap: 14px;
+  align-items: end;
+  background: #f7faf9;
+  padding: 21px 28px 23px;
+  border-bottom: 1px solid var(--edge);
+}
+.axis label,
+.budget label {
+  display: block;
+  font-weight: 600;
+  font-size: 12px;
+  color: var(--muted);
+}
+.axis label {
+  margin-bottom: 8px;
+}
+.pair {
+  border: 1px solid #d2dedb;
+  border-radius: 9px;
+  box-shadow: 0 1px 2px #09292b06;
+  overflow: hidden;
+  background: white;
+}
+select {
+  padding: 0 9px;
+  height: 40px;
+  font-weight: 550;
+  font-size: 14px;
+  min-width: 0;
+  flex: 1;
+  outline-offset: -3px !important;
+  text-overflow: ellipsis;
+}
+.direction {
+  background: #edf5f1;
+  color: var(--teal);
+  font-size: 12px;
+  height: 29px;
+  padding: 0 10px;
+  border-radius: 6px;
+  margin: 0 5px 0 9px;
+  white-space: nowrap;
+}
+.direction:hover {
+  background: #d2ece2;
+}
+#swap {
+  margin-bottom: 3px;
+}
+.budget {
+  margin-left: 12px;
+  padding-left: 25px;
+  border-left: 1px solid var(--edge);
+}
+.budget > div {
+  gap: 9px;
+}
+.budget b {
+  margin-left: auto;
+  color: var(--teal);
+  font-size: 16px;
+}
+#limit {
+  width: 110px;
+  border-radius: 7px;
+  border: 1px solid #bbd2cb;
+  font-weight: 670;
+  font-size: 15px;
+  padding: 4px 6px 4px 10px;
+  color: var(--teal);
+}
+#slider {
+  display: block;
+  appearance: none;
+  height: 6px;
+  width: 100%;
+  margin: 16px 0 9px;
+  border-radius: 8px;
+  background: linear-gradient(to right, var(--teal) var(--filled), #d6e3de var(--filled));
+  accent-color: var(--teal);
+}
+#slider::-webkit-slider-thumb {
+  appearance: none;
+  width: 17px;
+  height: 17px;
+  background: var(--teal);
+  border: 2px solid white;
+  border-radius: 50%;
+  box-shadow:
+    0 1px 4px #193d3555,
+    0 0 0 1px #116e5940;
+}
+#slider:disabled {
+  opacity: 0.45;
+}
+.results {
+  display: grid;
+  grid-template-columns: minmax(0, 1.93fr) minmax(323px, 1fr);
+}
+.visual {
+  padding: 26px 27px 15px 28px;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.heading,
+.info {
+  justify-content: space-between;
+  gap: 10px;
+}
+.legend {
+  font-size: 12px;
+  gap: 6px;
+  color: var(--muted);
+}
+.legend i {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  background: #087962;
+  border-radius: 50%;
+  margin-left: 11px;
+}
+.legend i:nth-child(2) {
+  background: #618b90;
+}
+.legend i:nth-child(3) {
+  background: #c0cfce;
+}
+#chart {
+  margin: auto 0;
+  padding: 17px 0;
+}
+#chart > svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+#chart [data-id]:hover circle:first-of-type {
+  stroke: #102e2b;
+  stroke-width: 2;
+}
+.info {
+  border-top: 1px solid var(--edge);
+  padding: 12px 0 0;
+  font-size: 12px;
+  color: var(--muted);
+  flex-wrap: wrap;
+}
+aside {
+  border-left: 1px solid var(--edge);
+  padding: 24px;
+  min-width: 0;
+}
+#recommend {
+  padding: 16px 18px 0;
+  border-radius: 13px;
+  background: #e9f7ef;
+  border: 1px solid #c9e9d9;
+  color: #104f43;
+  overflow: hidden;
+}
+#recommend.inspecting {
+  background: #fff5e8;
+  border-color: #eddac0;
+  color: #874018;
+}
+.tag {
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 650;
+}
+.tag svg {
+  background: var(--teal);
+  color: #fff;
+  border-radius: 50%;
+  padding: 2px;
+  stroke-width: 3;
+}
+.inspecting .tag svg {
+  background: none;
+  padding: 0;
+  color: inherit;
+}
+aside h3 {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 23px;
+  letter-spacing: -0.7px;
+  margin: 4px 0 13px;
+  line-height: 1.35;
+  font-weight: 680;
+}
+.stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+.stats div {
+  min-width: 0;
+}
+.stats div + div {
+  border-left: 1px solid #1a665526;
+  padding-left: 16px;
+}
+.stats small,
+.stats b {
+  display: block;
+}
+.stats small {
+  white-space: normal;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+.stats b {
+  font-size: 18px;
+  font-weight: 680;
+  margin-top: 1px;
+}
+.next,
+.done {
+  border-top: 1px solid #1a665526;
+  margin-top: 13px;
+  min-height: 39px;
+  width: 100%;
+  font-size: 12px;
+  font-weight: 560;
+  gap: 6px;
+  text-align: left;
+}
+.next {
+  justify-content: space-between;
+  background: transparent;
+  line-height: 1.5;
+  padding: 7px 0;
+}
+.next:hover {
+  text-decoration: underline;
+}
+.shortlist {
+  margin: 20px 0 10px;
+}
+#count {
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 550;
+  margin-left: 5px;
+}
+.columns,
+.row {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr) minmax(0, 1fr);
+  gap: 6px;
+  align-items: center;
+  text-align: right;
+  width: 100%;
+  padding: 0 8px;
+}
+.columns span:first-child,
+.row span:first-child {
+  text-align: left;
+}
+.columns {
+  font-size: 11px;
+  color: var(--muted);
+  margin-bottom: 5px;
+}
+.columns span:not(:first-child) {
+  white-space: normal;
+  text-wrap: balance;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.columns,
+.row {
+  grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr) minmax(0, 1fr);
+}
+#chart {
+  position: relative;
+}
+#tooltip {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  max-width: 240px;
+  white-space: pre-line;
+  background: #163638;
+  color: white;
+  padding: 9px 12px;
+  box-shadow: 0 3px 12px #18343526;
+  border-radius: 8px;
+  line-height: 1.65;
+  font-size: 12px;
+}
+#tooltip::first-line {
+  font-weight: 730;
+}
+.budget:has(#limit:invalid) #limit {
+  border-color: #b44731;
+}
+.app:has(#overlay:not([hidden])) > *:not(#overlay, #toast) {
+  pointer-events: none;
+}
+.row {
+  height: 32px;
+  font-size: 12px;
+  font-weight: 450;
+  background: none;
+  border-radius: 6px;
+  outline-offset: -2px !important;
+}
+.row:hover,
+.row.active {
+  background: #eef3f4;
+}
+.row.best {
+  background: #e9f7ef;
+  color: var(--teal);
+  font-weight: 650;
+}
+#list {
+  height: 160px;
+  overflow: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #c6d8d4 transparent;
+}
+.empty {
+  padding: 20px 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+footer {
+  padding: 13px 28px;
+  border-top: 1px solid var(--edge);
+  gap: 7px;
+  color: var(--muted);
+  font-size: 12px;
+}
+footer span {
+  margin-right: auto;
+}
+footer .text {
+  margin-left: 15px;
+}
+.repo {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  margin-left: 10px;
+  white-space: nowrap;
+}
+.stress {
+  gap: 6px;
+  white-space: nowrap;
+  color: var(--ink);
+  font-weight: 550;
+  cursor: pointer;
+}
+.stress input {
+  accent-color: var(--teal);
+}
+#overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #112d3755;
+  z-index: 5;
+  border-radius: inherit;
+  padding: 16px;
+}
+.panel {
+  width: min(660px, 100%);
+  max-height: min(92%, 88vh);
+  overflow: auto;
+  background: white;
+  border-radius: 15px;
+  padding: 22px 26px;
+  box-shadow: 0 12px 56px #122b3c35;
+}
+.panel h2 {
+  font-size: 18px;
+}
+.panel p {
+  margin: 12px 0;
+  color: #43585e;
+  line-height: 1.65;
+}
+textarea {
+  resize: vertical;
+  border: 1px solid #b3c6c0;
+  width: 100%;
+  border-radius: 8px;
+  min-height: 200px;
+  padding: 12px;
+  font:
+    13px/1.6 Consolas,
+    monospace;
+  white-space: pre;
+  overflow: auto;
+}
+.actions {
+  margin-top: 16px;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+#error {
+  color: #ad3823;
+}
+.auditgrid {
+  max-height: 48vh;
+  overflow: auto;
+}
+table {
+  border-collapse: collapse;
+  font-size: 13px;
+  text-align: left;
+  width: 100%;
+}
+th,
+td {
+  padding: 8px;
+  border-bottom: 1px solid var(--edge);
+}
+th {
+  background: #edf4f2;
+  position: sticky;
+  top: 0;
+}
+td button {
+  color: var(--teal);
+  text-align: left;
+}
+#toast {
+  position: absolute;
+  z-index: 8;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: var(--ink);
+  color: white;
+  border-radius: 9px;
+  padding: 10px 20px;
+  box-shadow: 0 8px 30px #112d3730;
+}
+@media (max-width: 1000px) {
+  .results {
+    grid-template-columns: minmax(0, 1.65fr) minmax(295px, 1fr);
+  }
+  .controls {
+    gap: 5px;
+    padding: 17px;
+  }
+  .budget {
+    padding-left: 12px;
+  }
+  .visual,
+  aside {
+    padding: 18px;
+  }
+  .legend i {
+    margin-left: 5px;
+  }
+  .visual .heading {
+    flex-wrap: wrap;
+  }
+}
+@media (max-width: 830px) {
+  main {
+    padding: 10px;
+  }
+  header {
+    gap: 12px;
+    padding: 14px 16px;
+    flex-wrap: wrap;
+  }
+  .source {
+    order: 3;
+    width: 100%;
+    border: 0;
+    padding-left: 0;
+  }
+  .controls {
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: 8px;
+  }
+  .budget {
+    grid-column: 1/-1;
+    display: flex;
+    gap: 15px;
+    align-items: center;
+    margin: 6px 0 0;
+    padding: 0;
+    border: 0;
+  }
+  .budget label {
+    white-space: nowrap;
+  }
+  #slider {
+    margin: 0;
+  }
+  .results {
+    display: block;
+  }
+  aside {
+    border-left: 0;
+    border-top: 1px solid var(--edge);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0 16px;
+  }
+  #recommend {
+    grid-row: 1/4;
+    align-self: start;
+  }
+  .shortlist {
+    margin-top: 0;
+  }
+  footer {
+    flex-wrap: wrap;
+    padding: 10px 18px;
+  }
+  footer span {
+    width: calc(100% - 26px);
+  }
+  footer .repo {
+    margin-left: 22px;
+  }
+  #overlay {
+    position: fixed;
+    border-radius: 0;
+  }
+}
+@media (max-width: 600px) {
+  main {
+    padding: 0;
+    display: block;
+    background: white;
+  }
+  .app {
+    border: none;
+    border-radius: 0;
+  }
+  .brand {
+    font-size: 18px;
+    gap: 5px;
+  }
+  .brand svg {
+    width: 26px;
+    height: 26px;
+  }
+  nav {
+    gap: 4px;
+  }
+  #paste span {
+    display: none;
+  }
+  .primary,
+  .btn,
+  .quiet {
+    padding: 0 8px;
+  }
+  .controls {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .axis {
+    grid-column: 1;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .axis label {
+    min-width: 70px;
+    font-size: 11px;
+    margin: 0;
+  }
+  .pair {
+    flex: 1;
+    min-width: 0;
+  }
+  select {
+    font-size: 12px;
+    height: 35px;
+    padding: 0 5px;
+  }
+  .direction {
+    font-size: 11px;
+    padding: 0 5px;
+  }
+  #swap {
+    grid-column: 2;
+    grid-row: 1/3;
+    align-self: center;
+    transform: rotate(90deg);
+  }
+  #limit {
+    width: 80px;
+  }
+  .visual,
+  aside {
+    padding: 14px;
+  }
+  .legend {
+    font-size: 10px;
+    gap: 4px;
+  }
+  #chart {
+    overflow: auto;
+  }
+  #chart > svg {
+    width: 100%;
+  }
+  .info {
+    font-size: 11px;
+  }
+  aside {
+    display: block;
+  }
+  .shortlist {
+    margin-top: 14px;
+  }
+  .panel {
+    padding: 15px;
+  }
+  h2 {
+    font-size: 14px;
+  }
+  #overlay {
+    padding: 8px;
+  }
+}
+`;function Oe(o,r,l={}){let i=r,d=l.zh??navigator.language.startsWith("zh"),n=l.settings?{...l.settings}:ue(i),a,g=0,x=!!l.close,e=(m,c)=>d?c:m,p=document.createElement(x?"dialog":"main"),M=document.createElement("style");M.textContent=Ce,o.append(M,p);let t=m=>o.getElementById(m),h=(m,c,L,S="btn")=>`<button type="button" id="${m}" class="${S}" aria-label="${E(c)}" title="${E(c)}">${L}</button>`,w=(m,c)=>{t(m)&&(t(m).onclick=c)},R=m=>{t("toast").textContent=m,t("toast").hidden=!1,clearTimeout(g),g=window.setTimeout(()=>{t("toast").hidden=!0},2800)},z=()=>{n=i===r&&l.settings?{...l.settings}:ue(i),i.input===ge&&!(i===r&&l.settings)&&(n.limit=3),i.input===le&&!(i===r&&l.settings)&&(n.limit=4e3),C()},Y,j=()=>{let m=!t("overlay").hidden;t("menu").hidden=!0,t("export").setAttribute("aria-expanded","false"),t("overlay").hidden=!0;for(let c of p.querySelectorAll(".app > :not(#overlay)"))c.inert=!1;m?Y?.focus({preventScroll:!0}):t("menu").contains(o.activeElement)&&t("export").focus()};function C(){a=void 0;let{input:m}=i,c=(f,$)=>{let P=n[f==="x"?"xGoal":"yGoal"],v=P==="min"?e("Min","\u8D8A\u4F4E\u8D8A\u597D"):e("Max","\u8D8A\u9AD8\u8D8A\u597D"),D=e("Switch optimization direction","\u5207\u6362\u4F18\u9009\u65B9\u5411");return`<div class="axis"><label for="${f}">${$}</label><div class="pair"><select aria-label="${$}" id="${f}">${i.metrics.map(s=>`<option value="${s.index}" ${n[f]===s.index?"selected":""}>${E(s.title)}</option>`).join("")}</select>${h(f+"Goal",D,Z(P)+" "+v,"direction")}</div></div>`},L=E(m.source),S=[n.x,n.y].some(f=>Q(i,f).values.some($=>$?.spread));S||(n.stress=!1);let _=o.activeElement?.id;p.lang=d?"zh-CN":"en",p.setAttribute("aria-label",e("BenchPick benchmark explorer","BenchPick \u6027\u80FD\u8868\u5206\u6790")),p.innerHTML=`<section class="app">
+      <header>
+        <strong class="brand">${Pe}BenchPick</strong>
+        <div class="source">${m.url?`<a href="${E(m.url)}" target="_blank" rel="noreferrer noopener" title="${L}"><span>${L}</span>${I("open",14)}</a>`:L}</div>
+        <nav>
+          ${h("lang",d?"English":"\u7B80\u4F53\u4E2D\u6587",d?"EN":"\u4E2D\u6587","quiet")}
+          ${x?"":h("paste",e("Paste table","\u7C98\u8D34\u8868\u683C"),I("import")+"<span>"+e("Paste table","\u7C98\u8D34\u8868\u683C")+"</span>")}
+          ${h("export",e("Export","\u5BFC\u51FA"),I("export")+e("Export","\u5BFC\u51FA")+I("down",13),"primary")}
+          ${x?h("close",e("Close","\u5173\u95ED"),I("close",20),"quiet"):""}
+          <div id="menu" hidden>
+            ${h("interactive",e("Interactive HTML","\u4EA4\u4E92\u5F0F HTML"),I("code")+e("Interactive HTML","\u4EA4\u4E92\u5F0F HTML"))}
+            ${h("svg",e("Save chart as SVG","\u4FDD\u5B58 SVG \u56FE\u8868"),I("chart")+e("Save chart as SVG","\u4FDD\u5B58 SVG \u56FE\u8868"))}
+            ${h("copy",e("Copy Markdown","\u590D\u5236 Markdown"),I("copy")+e("Copy Markdown","\u590D\u5236 Markdown"))}
+            <small>${e("HTML includes every cell and the source. Check before sharing.","HTML \u5305\u542B\u6574\u5F20\u8868\u548C\u6765\u6E90\uFF0C\u5206\u4EAB\u524D\u8BF7\u68C0\u67E5\u5185\u5BB9\u3002")}</small>
+          </div>
+        </nav>
+      </header>
+      <div class="controls">
+        ${c("x",e("Constraint","\u7EA6\u675F\u6307\u6807"))}
+        ${h("swap",e("Swap axes","\u4EA4\u6362\u6307\u6807"),I("swap",18),"quiet")}
+        ${c("y",e("Objective","\u4F18\u5316\u76EE\u6807"))}
+        <div class="budget">
+          <div><label for="limit">${n.xGoal==="min"?e("Upper limit","\u4E0A\u9650"):e("Lower limit","\u4E0B\u9650")}</label>
+          <b>${ce(n.xGoal)}</b><input type="number" id="limit" step="any" required value="${n.limit}"></div>
+          <input id="slider" aria-label="${e("Budget","\u8C03\u6574\u7EA6\u675F\u503C")}" type="range" min="0" max="1000" step="1">
+        </div>
+      </div>
+      <div class="results">
+        <div class="visual">
+          <div class="heading"><h2>${e("Trade-offs","\u6307\u6807\u6743\u8861")}</h2>
+          <div class="legend"><i></i>${e("Pareto frontier","\u5E15\u7D2F\u6258\u524D\u6CBF")}<i></i>${e("Other","\u5176\u4ED6")}<i></i>${e("Outside limit","\u8D85\u51FA\u7EA6\u675F")}</div></div>
+          <div id="chart"></div>
+          <div class="info"><span id="counts"></span>
+          ${h("audit",e("Inspect data","\u6838\u5BF9\u6570\u636E"),I("import",14)+e("Inspect data","\u6838\u5BF9\u6570\u636E"),"text")}</div>
+        </div>
+        <aside><div id="recommend" aria-live="polite"></div>
+          <div class="heading shortlist"><h2>${e("Eligible","\u7B26\u5408\u6761\u4EF6")} <span id="count"></span></h2>
+          ${h("reset",e("Reset","\u91CD\u7F6E"),I("reset",14)+e("Reset","\u91CD\u7F6E"),"text")}</div>
+          <div class="columns" id="cols"></div><div id="list"></div>
+        </aside>
+      </div>
+      <footer>${I("info",15)}<span>${e("Compare like-for-like runs only. Check metric directions, hardware and datasets.","\u8BF7\u6838\u5BF9\u6307\u6807\u65B9\u5411\u3001\u786C\u4EF6\u4E0E\u6570\u636E\u96C6\uFF0C\u4EC5\u6BD4\u8F83\u8BC4\u6D4B\u6761\u4EF6\u4E00\u81F4\u7684\u7ED3\u679C\u3002")}</span>
+      ${S?`<label class="stress"><input type="checkbox" id="stress" ${n.stress?"checked":""}>${e("Stress test \xB1","\xB1 \u654F\u611F\u6027\u68C0\u67E5")}</label>`:""}
+      ${x?"":'<a class="repo" href="https://github.com/KennyLee91/BenchPick" target="_blank" rel="noreferrer noopener">GitHub '+I("open",13)+"</a>"}
+      ${h("method",e("How it works","\u8BA1\u7B97\u8BF4\u660E"),e("How it works","\u8BA1\u7B97\u8BF4\u660E"),"text")}</footer>
+      <div id="overlay" hidden></div><div id="toast" role="status" hidden></div>
+    </section>`,w("lang",()=>{d=!d,C()}),x&&w("close",l.close),w("reset",z),w("paste",fe),w("method",be),w("audit",ye);let A=()=>{[n.x,n.y]=[n.y,n.x],[n.xGoal,n.yGoal]=[n.yGoal,n.xGoal],n.limit=he(i,n),C()};w("swap",A);for(let f of["x","y"]){let $=f==="x"?"xGoal":"yGoal";t(f).onchange=P=>{let v=Number(P.target.value);if(n[f==="x"?"y":"x"]===v)return A();n[f]=v,n[$]=Q(i,v).goal,f==="x"&&(n.limit=he(i,n)),C()},w($,()=>{n[$]=n[$]==="min"?"max":"min",f==="x"&&(n.limit=he(i,n)),C()})}S&&(t("stress").onchange=()=>{n.stress=t("stress").checked,a=void 0,G(),R(n.stress?e("Adverse endpoints \xB7 missing spreads count as 0","\u91C7\u7528\u4E0D\u5229\u7AEF\u70B9\uFF0C\u7F3A\u5931\u6CE2\u52A8\u503C\u6309 0 \u5904\u7406"):e("Using central values","\u4F7F\u7528\u4E2D\u5FC3\u503C"))}),t("limit").oninput=()=>{let f=t("limit").valueAsNumber;Number.isFinite(f)&&(n.limit=f,a=void 0,G())},t("limit").onblur=()=>{t("limit").value=String(n.limit)},t("slider").oninput=()=>{let f=t("slider"),$=Number(f.dataset.low),P=Number(f.dataset.high),v=f.valueAsNumber;O(v===0?$:v===1e3?P:+($+(P-$)*v/1e3).toPrecision(6))},t("export").setAttribute("aria-expanded","false"),w("export",()=>{t("menu").hidden=!t("menu").hidden,t("export").setAttribute("aria-expanded",String(!t("menu").hidden))}),w("interactive",()=>{j(),Ee("BenchPick-report.html",Ge(i.input,n,d),"text/html")}),w("svg",()=>{j(),Ee("BenchPick-chart.svg",Me(pe(i,n,d),void 0,!0),"image/svg+xml")}),w("copy",async()=>{j();let f=Ae(pe(i,n,d));try{await navigator.clipboard.writeText(f),R(e("Markdown copied","\u5DF2\u590D\u5236 Markdown"))}catch{W(e("Copy Markdown","\u590D\u5236 Markdown"),'<textarea readonly id="manual">'+E(f)+"</textarea>"),t("manual").select()}}),G(),_&&(t(_)||t("limit")).focus({preventScroll:!0})}function O(m){n.limit=m,t("limit").value=String(m),a=void 0,G()}function G(){let m=pe(i,n,d),{rows:c,eligible:L,frontier:S,winner:_,a:A,b:f}=m;x||(document.documentElement.lang=d?"zh-CN":"en");let $=t("slider"),P=c.map(u=>u.x),v=P.length?Math.min(...P):0,D=P.length?Math.max(...P):0;$.disabled=v===D,$.dataset.low=String(v),$.dataset.high=String(D),$.value=String(v===D?1e3:Math.round((n.limit-v)/(D-v)*1e3)),$.setAttribute("aria-valuetext",T(n.limit)),$.style.setProperty("--filled",Number($.value)/10+"%");let s=i.labels.length-c.length,y=c.filter(u=>u.a.approximate||u.b.approximate).length;t("counts").textContent=[e(c.length+" compared","\u6BD4\u8F83 "+c.length+" \u884C"),e(S.length+" on frontier","\u524D\u6CBF "+S.length+" \u884C"),s?e(s+" skipped","\u8DF3\u8FC7 "+s+" \u884C"):"",y?e(y+" approximate","\u7EA6 "+y+" \u884C"):""].filter(Boolean).join("  \xB7  "),t("count").textContent=L.length+" / "+c.length,t("cols").innerHTML="<span>"+e("Name","\u540D\u79F0")+"</span>"+[A,f].map((u,b)=>'<span title="'+E(u.title)+'">'+E(u.title)+"\xA0"+Z(b?n.yGoal:n.xGoal)+"</span>").join(""),t("list").innerHTML=L.map(u=>`<button class="row ${u===_?"best":""}" data-id="${u.id}" title="${E(u.name+" \xB7 "+A.title+" "+T(u.x)+" \xB7 "+f.title+" "+T(u.y))}"><span>${E(u.name)}</span><span>${T(u.x)}</span><span>${T(u.y)}</span></button>`).join("")||'<div class="empty">'+e("Try changing the limit.","\u5C1D\u8BD5\u8C03\u6574\u7EA6\u675F\u503C\u3002")+"</div>";let H=u=>{let b=u.target.closest("[data-id]");if(!b)return;let B=Number(b.dataset.id);a=a===B||B===_?.id?void 0:B,V(m)};t("list").onclick=H,t("chart").onclick=H;let k=t("chart");k.onpointermove=u=>{let b=t("tooltip"),B=u.target.closest("[data-id]"),ne=B?c.find(J=>J.id===Number(B.dataset.id)):void 0;if(!ne){b.hidden=!0;return}let me=k.getBoundingClientRect();b.hidden=!1,b.textContent=ne.name+`
+`+A.title+"   "+T(ne.x)+`
+`+f.title+"   "+T(ne.y);let ae=u.clientX-me.left,X=u.clientY-me.top;b.style.left=Math.max(0,ae+b.offsetWidth+18>me.width?ae-b.offsetWidth-13:ae+13)+"px",b.style.top=Math.max(0,X+b.offsetHeight+14>me.height?X-b.offsetHeight-10:X+10)+"px"},k.onpointerleave=()=>{t("tooltip").hidden=!0},V(m)}function V(m){let{winner:c,rows:L,a:S,b:_,eligible:A,ties:f,frontier:$,next:P}=m,v=L.find(k=>k.id===a),D=v||c;t("chart").innerHTML=Me(m,v)+'<div id="tooltip" hidden></div>',t("list").querySelectorAll("[data-id]").forEach(k=>k.classList.toggle("active",Number(k.dataset.id)===a));let s=e("Best within limit","\u7EA6\u675F\u5185\u6700\u4F18"),y="";if(v){s=A.includes(v)?$.includes(v)?e("On frontier","\u4F4D\u4E8E\u524D\u6CBF"):e("Dominated","\u5B58\u5728\u66F4\u4F18\u9009\u62E9"):e("Outside limit","\u8D85\u51FA\u7EA6\u675F");let k=$.find(B=>(B.x-v.x)*oe(n.xGoal)<=0&&(B.y-v.y)*oe(n.yGoal)<=0&&(B.x!==v.x||B.y!==v.y)),u=B=>(B>0?"+":"")+T(B),b=k?e("Dominated by ","\u66F4\u4F18\u9009\u9879\u4E3A ")+k.name:c?e("vs ","\u5BF9\u6BD4 ")+c.name+"  ("+u(v.x-c.x)+" / "+u(v.y-c.y)+")":e("Back to results","\u8FD4\u56DE\u7ED3\u679C");y=h("back",b,E(b)+I("reset",14),"next")}else if(P){let k=c?e("Next gain","\u4E0B\u4E00\u6863"):e("First match","\u9996\u4E2A\u53EF\u9009\u9879"),u=c?(P.y>c.y?"+":"\u2212")+T(Math.abs(P.y-c.y)):"",b=k+" \xB7 "+P.name+" "+u+" @ "+T(P.x);y=h("next",b,E(b)+I("right",15),"next")}else c&&(y='<div class="done">'+I("check",14)+e("Best objective in the table","\u5DF2\u8FBE\u5230\u8868\u5185\u6700\u4F18\u76EE\u6807\u503C")+"</div>");f.length>1&&!v&&(s+=" \xB7 "+e(f.length+" tied",f.length+" \u9879\u5E76\u5217"));let H=(k,u,b,B)=>`<div title="${E(k+" \xB7 "+B)}"><small>${E(k)} ${Z(b)}</small><b>${T(u)}</b></div>`;t("recommend").className=v?"inspecting":"",t("recommend").innerHTML=`<div class="tag">${I(v?"dot":"check",15)} ${s}</div><h3 title="${E(D?.name||"")}">${E(D?.name||e("No match","\u6682\u65E0\u5339\u914D"))}</h3>`+(D?`<div class="stats">${H(S.title,D.x,n.xGoal,D.a.raw)}${H(_.title,D.y,n.yGoal,D.b.raw)}</div>`:"")+y,w("next",()=>O(P.x)),w("back",()=>{a=void 0,V(m)})}function W(m,c){let L=t("overlay");Y=o.activeElement||t("audit"),L.hidden=!1;for(let S of p.querySelectorAll(".app > :not(#overlay)"))S.inert=!0;L.innerHTML=`<section class="panel" role="dialog" aria-modal="true" aria-label="${E(m)}"><div class="heading"><h2>${E(m)}</h2>${h("dismiss",e("Close panel","\u5173\u95ED\u9762\u677F"),I("close",20),"quiet")}</div>${c}</section>`,w("dismiss",j),t("dismiss").focus()}function fe(){W(e("Paste a benchmark","\u7C98\u8D34\u6027\u80FD\u8868"),`
+      <p>${e("Paste one Markdown table or tab-separated spreadsheet range. Include a name column and two numeric metrics.","\u7C98\u8D34\u4E00\u5F20 Markdown \u8868\u683C\u6216\u4ECE\u7535\u5B50\u8868\u683C\u590D\u5236\u7684\u5236\u8868\u7B26\u5206\u9694\u6570\u636E\u3002\u8BF7\u5305\u542B\u540D\u79F0\u5217\u53CA\u81F3\u5C11\u4E24\u5217\u6570\u5B57\u3002")}</p>
+      <textarea id="raw" spellcheck="false" aria-label="${e("Table","\u8868\u683C")}" placeholder="| Model | Latency (ms) \u2193 | Accuracy (%) \u2191 |&#10;| --- | --- | --- |&#10;| A | 2.8 \xB1 0.3 | 88.1 |&#10;| B | 2.2 \xB1 0.2 | 87.6 |"></textarea>
+      <div id="error" role="alert"></div><div class="actions">${h("example","YOLOv5",e("YOLOv5 example","YOLOv5 \u793A\u4F8B"))}${h("speech","Whisper",e("Whisper example","Whisper \u793A\u4F8B"))}${h("apply",e("Compare","\u5206\u6790\u8868\u683C"),e("Compare","\u5206\u6790\u8868\u683C"),"primary")}</div>`),t("raw").focus(),w("speech",()=>{i=se(le),z()}),w("example",()=>{i=se(ge),z()}),w("apply",()=>{let m=Ie(t("raw").value,e("Pasted table","\u7C98\u8D34\u7684\u8868\u683C")),c=m&&se(m);if(!c){t("error").textContent=e("Check the headers, row widths and units. Use 2\u20132,000 data rows and at least two numeric columns.","\u8BF7\u68C0\u67E5\u8868\u5934\u3001\u5217\u6570\u548C\u5355\u4F4D\u3002\u9700\u8981 2\u20132,000 \u884C\u6570\u636E\u53CA\u81F3\u5C11\u4E24\u5217\u53EF\u6BD4\u8F83\u7684\u6570\u5B57\u3002");return}i=c,z()})}function be(){W(e("How BenchPick chooses","BenchPick \u5982\u4F55\u9009\u62E9"),d?`
+      <p>\u5148\u6309\u5DE6\u4FA7\u7EA6\u675F\u7B5B\u9009\uFF0C\u5305\u542B\u7B49\u4E8E\u8FB9\u754C\u7684\u884C\u3002\u518D\u6309\u53F3\u4FA7\u76EE\u6807\u6392\u5E8F\uFF0C\u76EE\u6807\u76F8\u540C\u65F6\u4F18\u5148\u9009\u62E9\u7EA6\u675F\u6307\u6807\u66F4\u4F18\u7684\u884C\u3002\u4E24\u9879\u76F8\u540C\u5219\u4FDD\u7559\u5E76\u5217\uFF0C\u6309\u539F\u8868\u987A\u5E8F\u5C55\u793A\u3002</p>
+      <p>\u5982\u679C\u6CA1\u6709\u522B\u7684\u884C\u5728\u4E24\u9879\u4E0A\u90FD\u4E0D\u5DEE\u3001\u4E14\u81F3\u5C11\u4E00\u9879\u66F4\u597D\uFF0C\u8BE5\u884C\u5C31\u4F4D\u4E8E\u5E15\u7D2F\u6258\u524D\u6CBF\u3002\u524D\u6CBF\u6309\u6574\u5F20\u8868\u8BA1\u7B97\uFF0C\u8FDE\u7EBF\u4E0D\u4EE3\u8868\u5B9E\u9645\u6D4B\u91CF\u503C\u3002</p>
+      <p>\u9ED8\u8BA4\u4F7F\u7528\u62A5\u544A\u4E2D\u7684\u4E2D\u5FC3\u503C\u3002\u5F00\u542F \xB1 \u654F\u611F\u6027\u68C0\u67E5\u65F6\uFF0C\u5BF9\u8D8A\u5C0F\u8D8A\u597D\u7684\u6307\u6807\u52A0\u4E0A\u6CE2\u52A8\u503C\uFF0C\u8D8A\u5927\u8D8A\u597D\u7684\u6307\u6807\u51CF\u53BB\u6CE2\u52A8\u503C\u3002\u672A\u62A5\u544A\u7684\u6CE2\u52A8\u6309 0 \u5904\u7406\u3002\u8FD9\u53EA\u662F\u4E00\u4E2A\u60C5\u666F\uFF0C\u4E0D\u63A8\u65AD\u7F6E\u4FE1\u533A\u95F4\u6216\u7EDF\u8BA1\u663E\u8457\u6027\u3002</p>
+      <p>\u672A\u8BC6\u522B\u7684\u6570\u503C\u4F1A\u8DF3\u8FC7\u3002\u5355\u4F4D\u4E0E\u4F18\u5316\u65B9\u5411\u7531\u8868\u5934\u548C\u5355\u5143\u683C\u63A8\u65AD\uFF0C\u8BF7\u6838\u5BF9\u540E\u4F7F\u7528\u3002\u5206\u6790\u4EC5\u5728\u6B64\u6D4F\u89C8\u5668\u5185\u8FDB\u884C\u3002</p>`:`
+      <p>Filter by the inclusive constraint, then optimize the objective. Break ties using the better constraint value. Identical pairs stay tied in source order.</p>
+      <p>A row is on the Pareto frontier when no other row is at least as good on both axes and strictly better on one. The frontier spans all comparable rows. Its lines do not imply measured intermediate values.</p>
+      <p>Stress testing uses the worse endpoint of each reported \xB1 spread. Missing spreads count as zero. This scenario makes no claim about confidence intervals or statistical significance.</p>
+      <p>Unsupported readings are skipped. Check the inferred units and directions. Everything runs locally in this browser.</p>`)}function ye(){let{rows:m,a:c,b:L}=pe(i,n,d),S=new Map(m.map(A=>[A.id,A])),_=(A,f)=>E(A||"\u2014")+" \u2192 "+(f===void 0?"\xD7":T(f));W(e("Inspect data","\u6838\u5BF9\u6570\u636E"),`<p>${e("Original \u2192 plotted. \xD7 marks an unreadable or incompatible cell. Choose a row to locate it.","\u539F\u503C \u2192 \u7ED8\u56FE\u503C\u3002\xD7 \u8868\u793A\u7F3A\u5931\u3001\u65E0\u6CD5\u8BC6\u522B\u6216\u5355\u4F4D\u4E0D\u517C\u5BB9\u3002\u70B9\u51FB\u53EF\u7528\u884C\u53EF\u5B9A\u4F4D\u56FE\u4E2D\u4F4D\u7F6E\u3002")}</p>
+      <div class="auditgrid"><table><thead><tr><th>#</th><th>${e("Name","\u540D\u79F0")}</th><th>${E(c.title)}</th><th>${E(L.title)}</th></tr></thead>
+      <tbody>${i.labels.map((A,f)=>{let $=S.get(f),P=i.input.rows[f];return`<tr><td>${f+1}</td><td><button data-id="${f}" ${$?"":"disabled"}>${E(A)}</button></td><td>${_(P[c.index],$?.x??c.values[f]?.value)}</td><td>${_(P[L.index],$?.y??L.values[f]?.value)}</td></tr>`}).join("")}</tbody></table></div>`),t("overlay").querySelectorAll("[data-id]").forEach(A=>A.onclick=()=>{j(),a=Number(A.dataset.id),G()})}p.addEventListener("click",m=>{let c=m.target;c===t("overlay")&&j(),c.closest("#menu,#export")||(t("menu").hidden=!0,t("export").setAttribute("aria-expanded","false"))}),p.addEventListener("keydown",m=>{let c=m;c.stopPropagation(),c.key==="Escape"&&(c.preventDefault(),!t("overlay").hidden||!t("menu").hidden?j():a!==void 0?(a=void 0,G()):l.close?.())});let te=window.matchMedia("(max-width:600px)"),N=()=>V(pe(i,n,d));te.addEventListener("change",N);let q=l.close;q&&(l.close=()=>{te.removeEventListener("change",N),clearTimeout(g),q()}),C(),p instanceof HTMLDialogElement&&(p.addEventListener("cancel",m=>{m.preventDefault(),l.close?.()}),p.showModal())}var Re=document.getElementById("benchpick-state")?.textContent,Le=Re?JSON.parse(Re):null,Se=new URLSearchParams(location.search),_e=Se.get("example")==="speech"?le:ge,je=se(Le?.input||_e),tt=document.getElementById("benchpick").attachShadow({mode:"open"});Oe(tt,je,{settings:Le?.settings||{...ue(je),limit:_e===le?4e3:3},zh:Le?.zh??(Se.has("lang")?Se.get("lang")==="zh":void 0)});})();
+</script></body></html>

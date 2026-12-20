@@ -1,0 +1,20 @@
+{
+  "name": "benchpick",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "tsc --noEmit && node build.mjs",
+    "test": "npm run build && node --test test/*.test.mjs && node test/edge.mjs",
+    "test:live": "npm run build && node test/live.mjs",
+    "media": "npm run build && node test/media.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "fflate": "^0.8.4",
+    "playwright-core": "^1.66.0",
+    "typescript": "^5.9.3",
+    "pngjs": "^7.0.0",
+    "gifenc": "^1.0.3"
+  }
+}

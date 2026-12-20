@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "minimum_chrome_version": "116",
+  "name": "BenchPick – Benchmark explorer for GitHub",
+  "version": "0.1.0",
+  "description": "Find the best reported result within your budget. Explore Pareto frontiers in GitHub tables and share reproducible selections.",
+  "icons": { "16": "icon16.png", "32": "icon32.png", "48": "icon48.png", "128": "icon128.png" },
+  "action": { "default_title": "Open BenchPick · paste a table or try the demo" },
+  "background": { "service_worker": "open.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://github.com/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
